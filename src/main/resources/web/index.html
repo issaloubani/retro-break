@@ -4,59 +4,185 @@
 <meta charset="utf-8">
 <title>Retro Break</title>
 <style>
-  html, body { margin: 0; height: 100%; background: #111; color: #eee; overflow: hidden;
+  html, body { margin: 0; height: 100%; background: #000; color: #eee; overflow: hidden;
     font: 13px/1.5 ui-monospace, "JetBrains Mono", Consolas, monospace; }
   #nes { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
   #overlay { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center;
     justify-content: center; gap: 14px; background: rgba(10, 10, 10, .82); cursor: pointer; text-align: center; padding: 24px; }
-  #overlay[hidden] { display: none; }
+  #overlay[hidden], #boot[hidden] { display: none; }
   h1 { margin: 0; font-size: 26px; letter-spacing: .12em; color: #ff4d4d; }
   .big { font-size: 15px; }
   .keys { color: #aaa; }
   kbd { border: 1px solid #555; border-bottom-width: 2px; border-radius: 3px; padding: 0 5px; color: #eee; }
   .err { color: #ff8080; }
+  /* CRT look: one dark line per NES line (--line px tall) plus a soft vignette. Light enough to stay playable. */
+  #crt { position: absolute; pointer-events: none; display: none;
+    background:
+      radial-gradient(ellipse at center, transparent 60%, rgba(0, 0, 0, .35) 100%),
+      repeating-linear-gradient(to bottom, transparent 0, transparent calc(var(--line) * .55),
+        rgba(0, 0, 0, .28) calc(var(--line) * .55), rgba(0, 0, 0, .28) var(--line)); }
+  body.crt #crt { display: block; }
+  body.crt canvas { filter: saturate(1.15) contrast(1.05); }
+  /* Fake console terminal shown while the cartridge "boots". */
+  #boot { position: absolute; inset: 0; background: #050805; color: #5dff7a; padding: 32px 40px; white-space: pre;
+    font-size: 14px; text-shadow: 0 0 6px rgba(93, 255, 122, .55); cursor: pointer; transition: opacity .35s; }
+  #boot.fade { opacity: 0; }
+  #boot::after { content: "█"; animation: blink 1s steps(1) infinite; }
+  #boot.done::after { content: ""; }
+  #boot::before { content: ""; position: absolute; inset: 0; pointer-events: none;
+    background: repeating-linear-gradient(to bottom, transparent 0 2px, rgba(0, 0, 0, .25) 2px 4px); }
+  @keyframes blink { 50% { opacity: 0; } }
+  .menu { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+  .menu[hidden] { display: none; }
+  .menu button { font: inherit; color: #eee; background: #1d1f24; border: 1px solid #3a3e47; border-radius: 4px;
+    padding: 6px 12px; cursor: pointer; }
+  .menu button:hover { border-color: #ff4d4d; }
+  .menu button.primary { background: #ff4d4d; border-color: #ff4d4d; color: #111; font-weight: bold; }
+  .menu kbd { margin-left: 6px; font-size: 11px; }
+  #toast { position: absolute; left: 50%; bottom: 24px; transform: translateX(-50%); background: rgba(0, 0, 0, .8);
+    border: 1px solid #444; border-radius: 4px; padding: 4px 12px; opacity: 0; transition: opacity .3s; pointer-events: none; }
+  #toast.show { opacity: 1; }
 </style>
 </head>
 <body>
 <div id="nes"></div>
-<div id="overlay">
+<div id="crt"></div>
+<div id="overlay" hidden>
   <h1>RETRO BREAK</h1>
   <div id="message" class="big">Step away from the AI world for a minute.</div>
   <div id="action" class="big">Click or press <kbd>Enter</kbd> to play</div>
-  <div class="keys">
-    <kbd>←↑↓→</kbd> move &nbsp; <kbd>X</kbd> A &nbsp; <kbd>Z</kbd> B &nbsp;
-    <kbd>Enter</kbd> Start &nbsp; <kbd>Space</kbd> Select &nbsp; <kbd>Esc</kbd> pause
+  <div class="keys" id="keys"></div>
+  <div class="menu" id="menu" hidden>
+    <button class="primary" data-do="resume">▶ Resume<kbd>Enter</kbd></button>
+    <button data-do="save">Save<kbd>F5</kbd></button>
+    <button data-do="load">Load<kbd>F9</kbd></button>
+    <button data-do="label">Use as label<kbd>F8</kbd></button>
+    <button data-do="restart">Restart</button>
+    <button data-do="library">Library</button>
   </div>
 </div>
+<div id="boot"></div>
+<div id="toast"></div>
 <script src="jsnes.min.js"></script>
 <script>
   "use strict";
   const overlay = document.getElementById("overlay");
   const message = document.getElementById("message");
   const action = document.getElementById("action");
+  const bootScreen = document.getElementById("boot");
+  const toastBox = document.getElementById("toast");
   const emulator = new jsnes.Browser({
     container: document.getElementById("nes"),
     onError: (e) => fail("The emulator stopped: " + (e && e.message ? e.message : e)),
   });
-  // Space for Select: the default (Ctrl) collides with IDE shortcuts.
-  emulator.keyboard.keys[32] = [1, jsnes.Controller.BUTTON_SELECT, "Space"];
+  // JSNES builds the NES at 44.1 kHz before any AudioContext exists; the device usually plays 48 kHz.
+  // That mismatch starved the audio buffer, and its catch-up frames sped the game up and starved drawing.
+  if (window.AudioContext) {
+    const probe = new AudioContext();
+    emulator.nes.opts.sampleRate = probe.sampleRate; // read by loadROM's reset
+    probe.close();
+  }
+  // shortcut: wraps a private JSNES 3.1.0 field; recheck when upgrading JSNES.
+  // Queued underrun messages arrive in bursts; one catch-up per frame is enough.
+  const speakers = emulator._speakers;
+  const catchUp = speakers.onBufferUnderrun;
+  let lastCatchUp = 0;
+  speakers.onBufferUnderrun = () => {
+    if (performance.now() - lastCatchUp < 16) return;
+    catchUp();
+    lastCatchUp = performance.now();
+  };
+  // shortcut: wraps a private JSNES 3.1.0 field; recheck when upgrading JSNES.
+  // The frame timer runs every frame "missed" since the last repaint. After the IDE sat behind other
+  // windows that was thousands of frames at once: fast-forward, no sound, a hung page. Skip long gaps instead.
+  const timer = emulator._frameTimer;
+  const onAnimationFrame = timer.onAnimationFrame;
+  timer.onAnimationFrame = (time) => {
+    if (timer.lastFrameTime && time - timer.lastFrameTime > 100) timer.lastFrameTime = false;
+    onAnimationFrame(time);
+  };
   let loaded = false;
   let running = false;
+  let booting = true;
+  let game = { name: "", hasAuto: false, hasCover: true };
+  let resume = null; // the autosave to continue from, until the first play
+
+  // --- Saves: the IDE stores them per game, keyed by a hash of the ROM. ---
+  const api = (path, body) => fetch(path, body === undefined ? {} : { method: "POST", body });
+  function toast(text) {
+    toastBox.textContent = text;
+    toastBox.classList.add("show");
+    clearTimeout(toast.timer);
+    toast.timer = setTimeout(() => toastBox.classList.remove("show"), 1600);
+  }
+  const saveState = (slot) => api("/api/state?slot=" + slot, JSON.stringify(emulator.nes.toJSON())).then((r) => r.ok);
+  async function loadState(slot) {
+    const r = await api("/api/state?slot=" + slot);
+    if (!r.ok) return false;
+    emulator.nes.fromJSON(await r.json());
+    loadBattery = null; // the state already holds the cartridge RAM
+    return true;
+  }
+
+  // Battery-backed cartridge RAM ($6000-$7FFF), e.g. Zelda's save files. Written a few seconds after the game changes it.
+  const hasBattery = () => emulator.nes.rom && emulator.nes.rom.batteryRam;
+  const saveBattery = () => hasBattery() && api("/api/battery", emulator.nes.cpu.mem.slice(0x6000, 0x8000));
+  const hasBatteryLoader = async () => {
+    if (!hasBattery()) return;
+    const r = await api("/api/battery");
+    if (r.ok) emulator.nes.cpu.mem.set(new Uint8Array(await r.arrayBuffer()).subarray(0, 0x2000), 0x6000);
+  };
+  let loadBattery = hasBatteryLoader;
+  let batteryTimer = 0;
+  emulator.nes.opts.onBatteryRamWrite = () => {
+    clearTimeout(batteryTimer);
+    batteryTimer = setTimeout(saveBattery, 3000);
+  };
+
+  // The cartridge label in the library: the screen after the first half minute of a first play, or F8 any time.
+  function saveCover(manual) {
+    document.querySelector("canvas").toBlob(async (png) => {
+      const ok = png && (await api("/api/cover", await png.arrayBuffer())).ok;
+      game.hasCover = game.hasCover || ok;
+      if (manual) toast(ok ? "Cartridge label saved" : "Could not save the label");
+    });
+  }
+  let playedMs = 0;
+  setInterval(() => {
+    if (!running) return;
+    playedMs += 1000;
+    if (playedMs === 30000 && !game.hasCover) saveCover(false);
+  }, 1000);
 
   function fail(text) {
     emulator.stop();
     running = false;
+    booting = false;
+    bootScreen.hidden = true;
     message.textContent = text;
     message.className = "big err";
     action.textContent = "";
     overlay.hidden = false;
   }
 
+  function ready() {
+    if (resume) {
+      message.textContent = "Welcome back. Your game waited for you.";
+      action.innerHTML = "<kbd>Enter</kbd> continue &nbsp; <kbd>N</kbd> new game";
+    }
+    overlay.hidden = false;
+  }
+
   // Audio may only start after a click or key press, so the game starts from one.
-  function play() {
-    if (!loaded || running) return;
+  async function play(fresh) {
+    if (!loaded || running || booting) return;
     running = true;
     overlay.hidden = true;
+    if (resume && !fresh) {
+      try { await loadState("auto"); } catch (e) { toast("That save no longer fits this version of the emulator"); }
+    }
+    resume = null;
+    if (loadBattery) { await loadBattery(); loadBattery = null; }
     emulator.start();
   }
 
@@ -64,32 +190,143 @@
     if (!running) return;
     running = false;
     emulator.stop();
-    message.textContent = "Paused. Your code will wait too.";
-    action.innerHTML = "Click or press <kbd>Enter</kbd> to continue";
+    saveState("auto");
+    saveBattery();
+    message.textContent = "Paused. Your code will wait, and so will your game.";
+    action.innerHTML = "";
+    menu.hidden = false;
     overlay.hidden = false;
   }
+
+  // Pause menu: the same actions as F5, F9 and F8, plus restart and a way back to the library.
+  const menu = document.getElementById("menu");
+  const quickSave = () => saveState("manual").then((ok) => toast(ok ? "Saved (F9 to load)" : "Could not save"));
+  const quickLoad = () => loadState("manual").then((ok) => toast(ok ? "Loaded" : "No save yet: press F5 first"), () => toast("Could not load that save"));
+  menu.addEventListener("click", (e) => {
+    e.stopPropagation(); // a click on the overlay itself resumes
+    const what = e.target.closest("button")?.dataset.do;
+    if (what === "resume") play(false);
+    else if (what === "save") quickSave();
+    else if (what === "load") quickLoad().then(() => play(false));
+    else if (what === "label") saveCover(true);
+    else if (what === "restart") { emulator.nes.reset(); loadBattery = hasBatteryLoader; play(false); }
+    else if (what === "library") api("/api/open-library", "");
+  });
   window.retroBreak = { pause };
 
-  overlay.addEventListener("click", play);
+  overlay.addEventListener("click", () => play(false));
   document.addEventListener("keydown", (e) => {
-    if (e.key === "Enter" && !running) { e.preventDefault(); play(); }
-    else if (e.key === "Escape") pause();
-    if (e.key === " " || e.key.startsWith("Arrow")) e.preventDefault();
+    if (booting) { skipBoot(); e.preventDefault(); return; }
+    if (!running) {
+      if (e.key === "Enter" || e.key === " ") play(false);
+      else if ((e.key === "n" || e.key === "N") && resume) play(true);
+    } else if (e.key === "F5") {
+      quickSave();
+    } else if (e.key === "F9") {
+      quickLoad();
+    } else if (e.key === "F8") {
+      saveCover(true);
+    }
+    if (e.key === "Escape") pause();
+    // Keys the page leaves unhandled go to the IDE, which logs errors for some of them (e.g. "v").
+    // Keep plain keys in the game; Ctrl/Alt/Meta shortcuts still reach the IDE.
+    if (!e.ctrlKey && !e.altKey && !e.metaKey) e.preventDefault();
   });
   // Clicking back into the code pauses the game.
   window.addEventListener("blur", pause);
-  window.addEventListener("resize", () => emulator.fitInParent());
+  // Switching to another app may not blur the page, but it can hide it.
+  document.addEventListener("visibilitychange", () => { if (document.hidden) pause(); });
+  window.addEventListener("resize", () => { emulator.fitInParent(); fitCrt(); });
 
-  fetch("rom")
-    .then((r) => {
+  // Keys and the CRT effect come from Settings | Tools | Retro Break; defaults apply if they can't load.
+  const keyNames = { UP: "↑", DOWN: "↓", LEFT: "←", RIGHT: "→", A: "A", B: "B", START: "Start", SELECT: "Select" };
+  const crt = document.getElementById("crt");
+  // Lays the scanlines exactly over the canvas, one per NES line (240 of them).
+  function fitCrt() {
+    const r = document.querySelector("canvas").getBoundingClientRect();
+    Object.assign(crt.style, { left: r.left + "px", top: r.top + "px", width: r.width + "px", height: r.height + "px" });
+    crt.style.setProperty("--line", r.height / 240 + "px");
+  }
+  fetch("config.json").then((r) => r.json()).catch(() => ({ crt: true, keys: {
+    A: { code: 88, label: "X" }, B: { code: 90, label: "Z" }, SELECT: { code: 32, label: "Space" }, START: { code: 13, label: "Enter" },
+    UP: { code: 38, label: "Up" }, DOWN: { code: 40, label: "Down" }, LEFT: { code: 37, label: "Left" }, RIGHT: { code: 39, label: "Right" },
+  } })).then(({ crt: crtOn, keys }) => {
+    document.body.classList.toggle("crt", crtOn);
+    fitCrt();
+    const map = {};
+    const legend = document.getElementById("keys");
+    for (const [button, key] of Object.entries(keys)) {
+      map[key.code] = [1, jsnes.Controller["BUTTON_" + button], key.label];
+      const kbd = document.createElement("kbd");
+      kbd.textContent = key.label;
+      legend.append(kbd, " " + keyNames[button] + "\u00a0\u00a0 ");
+    }
+    const esc = document.createElement("kbd");
+    esc.textContent = "Esc";
+    legend.append(esc, " pause");
+    emulator.keyboard.keys = map;
+  });
+
+  // --- Boot terminal: a fake console power-on while the cartridge loads. Any key or click skips it. ---
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  let skip = false;
+  function skipBoot() { skip = true; }
+  bootScreen.addEventListener("click", skipBoot);
+  async function type(text, perChar = 9) {
+    for (const ch of text) {
+      bootScreen.textContent += ch;
+      if (!skip && perChar) await sleep(perChar);
+    }
+  }
+  async function boot(rom) {
+    const h = rom.subarray(0, 16);
+    const mapper = (h[6] >> 4) | (h[7] & 0xf0);
+    const battery = (h[6] & 2) !== 0;
+    await type("RETRO BREAK BIOS v1.0   (C) 1985-2026 NO AI INSIDE\n\n");
+    for (const part of ["CPU  RICOH 2A03 @ 1.79 MHz", "PPU  RICOH 2C02", "RAM  2048 BYTES", "APU  5 CHANNELS"]) {
+      await type(part.padEnd(30, "."));
+      if (!skip) await sleep(110);
+      await type(" OK\n", 0);
+    }
+    // "Captain_Tsubasa (Japan) [T-En]" -> "CAPTAIN TSUBASA", as on the library's cartridge label.
+    const name = game.name.replace(/[\[(][^\])]*[\])]/g, " ").replace(/_/g, " ").replace(/\s+/g, " ").trim() || game.name;
+    await type("\nCARTRIDGE  " + (name || "UNKNOWN").toUpperCase() + "\n");
+    await type("           MAPPER " + mapper + " · PRG " + h[4] * 16 + " KB · CHR " + h[5] * 8 + " KB" + (battery ? " · BATTERY" : "") + "\n\n");
+    await type("LOADING  ");
+    for (let i = 1; i <= 20; i++) {
+      await type("▓", 0);
+      if (!skip) await sleep(35);
+    }
+    await type("  100%\n\nPRESS START", 0);
+    bootScreen.classList.add("done");
+    if (!skip) await sleep(350);
+    bootScreen.classList.add("fade");
+    await sleep(skip ? 0 : 350);
+    bootScreen.hidden = true;
+    booting = false;
+    ready();
+  }
+
+  Promise.all([
+    fetch("rom").then((r) => {
       if (!r.ok) throw new Error("Could not read the game file.");
       return r.arrayBuffer();
-    })
-    .then((buf) => {
-      emulator.nes.loadROM(new Uint8Array(buf));
+    }),
+    api("/api/game").then((r) => (r.ok ? r.json() : null)).catch(() => null),
+  ])
+    .then(([buf, info]) => {
+      const rom = new Uint8Array(buf);
+      if (info) game = info;
+      try {
+        emulator.nes.loadROM(rom);
+      } catch (e) {
+        throw new Error("This is not a NES game this emulator can run.");
+      }
       loaded = true;
+      resume = game.hasAuto;
+      return boot(rom);
     })
-    .catch((e) => fail(e.message && e.message.includes("game file") ? e.message : "This is not a NES game this emulator can run."));
+    .catch((e) => fail(e.message || "This is not a NES game this emulator can run."));
 </script>
 </body>
 </html>

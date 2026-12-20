@@ -2,8 +2,18 @@
 
 Take a break from the AI world and play old-school NES games inside your JetBrains IDE.
 
-Open a `.nes` file, or use **Tools | Take a Retro Break…**. The game pauses by itself when you click back into
-your code.
+## Library
+
+**Tools | Take a Retro Break…** opens your game library: a shelf of cartridges, with the selected one spinning
+above it. Add games with **Add Game…**, or set a games folder in **Settings | Tools | Retro Break** and every
+`.nes` file in it shows up. Opening a `.nes` file directly works too.
+
+Cartridge labels are captured from gameplay: the screen after your first half minute of play, or press **F8**
+any time to use the current screen as the label.
+
+Starting a game plays a short boot terminal animation; any key or click skips it.
+
+## Controls
 
 | Key | NES button |
 |---|---|
@@ -12,9 +22,39 @@ your code.
 | Z | B |
 | Enter | Start |
 | Space | Select |
-| Esc | Pause |
 
-Gamepads work too. No games are included: bring your own ROMs, or try free homebrew games.
+Keys are remappable in **Settings | Tools | Retro Break**. Gamepads work too.
+
+| Key | Action |
+|---|---|
+| Esc | Pause menu: Resume, Save, Load, Use as label, Restart, Library |
+| F5 | Save state |
+| F9 | Load state |
+| F8 | Use the current screen as the cartridge label |
+
+While the game is focused, game keys take priority over IDE shortcuts, so F5, F9 and the NES buttons stay in the
+game even if your keymap uses them (a setting, on by default). Ctrl, Alt and Tab always reach the IDE.
+
+The game pauses by itself when you click back into your code or switch away.
+
+## Saves
+
+- Pausing auto-saves; reopening the game offers to continue (Enter) or start a new game (N).
+- F5 / F9 keep one manual save state per game.
+- Games with a save battery keep their battery save.
+
+Saves and labels are stored in the IDE config folder under `retro-break`, keyed by a hash of the ROM, so renamed
+files keep them.
+
+## Settings
+
+**Settings | Tools | Retro Break**: games folder, CRT effect (scanlines and a soft vignette) on or off, game keys
+over IDE shortcuts, and the key map. The CRT effect can also be toggled in the library.
+
+## Games
+
+No games are included, for copyright reasons. Bring your own ROMs, or try free homebrew made for sharing, such as
+Alter Ego, Lizard or Nova the Squirrel.
 
 ## Build and run
 

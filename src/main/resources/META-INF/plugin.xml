@@ -5,10 +5,10 @@
 
     <description><![CDATA[
     <p>Take a break from the AI world and play old-school NES games inside your IDE.</p>
-    <p>Open any <code>.nes</code> file, or use <b>Tools | Take a Retro Break…</b>. The game pauses by itself when you
-    click back into your code.</p>
+    <p>Use <b>Tools | Take a Retro Break…</b> to open your game library, or open any <code>.nes</code> file.
+    The game pauses by itself when you click back into your code.</p>
     <p>Controls: arrows to move, <b>X</b> = A, <b>Z</b> = B, <b>Enter</b> = Start, <b>Space</b> = Select.
-    Gamepads work too.</p>
+    Gamepads work too. Change keys and set a games folder in <b>Settings | Tools | Retro Break</b>.</p>
     <p>No games are included: bring your own ROMs, or try free homebrew games.
     Emulation by <a href="https://github.com/bfirsh/jsnes">JSNES</a> (Apache-2.0).</p>
     ]]></description>
@@ -23,11 +23,15 @@
                   fieldName="INSTANCE"
                   extensions="nes"/>
         <fileEditorProvider implementation="com.github.issaloubani.retrobreak.NesEditorProvider"/>
+        <fileEditorProvider implementation="com.github.issaloubani.retrobreak.LibraryEditorProvider"/>
+        <editorTabTitleProvider implementation="com.github.issaloubani.retrobreak.NesTabTitleProvider"/>
+        <applicationConfigurable parentId="tools" instance="com.github.issaloubani.retrobreak.RetroBreakConfigurable"
+                                 id="com.github.issaloubani.retrobreak.RetroBreakConfigurable" displayName="Retro Break"/>
     </extensions>
 
     <actions>
         <action id="RetroBreak.Open" class="com.github.issaloubani.retrobreak.OpenRomAction"
-                text="Take a Retro Break…" description="Pick a .nes game and play it in an editor tab">
+                text="Take a Retro Break…" description="Open your NES game library">
             <add-to-group group-id="ToolsMenu" anchor="last"/>
         </action>
     </actions>

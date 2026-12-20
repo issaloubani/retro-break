@@ -25,3 +25,9 @@ intellijPlatform {
     // Kotlin only, no GUI Designer forms. Ant's javac2 also fails on Microsoft OpenJDK.
     instrumentCode = false
 }
+
+tasks.runIde {
+    // The sandbox reloaded the plugin when Gradle touched its jar at startup, and the IDE's reload code
+    // failed an internal assertion (PluginSet.withModule). Restart the sandbox to pick up changes instead.
+    autoReload = false
+}
