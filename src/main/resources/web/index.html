@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Retro Break</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #111; color: #eee; overflow: hidden;
+    font: 13px/1.5 ui-monospace, "JetBrains Mono", Consolas, monospace; }
+  #nes { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
+  #overlay { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center;
+    justify-content: center; gap: 14px; background: rgba(10, 10, 10, .82); cursor: pointer; text-align: center; padding: 24px; }
+  #overlay[hidden] { display: none; }
+  h1 { margin: 0; font-size: 26px; letter-spacing: .12em; color: #ff4d4d; }
+  .big { font-size: 15px; }
+  .keys { color: #aaa; }
+  kbd { border: 1px solid #555; border-bottom-width: 2px; border-radius: 3px; padding: 0 5px; color: #eee; }
+  .err { color: #ff8080; }
+</style>
+</head>
+<body>
+<div id="nes"></div>
+<div id="overlay">
+  <h1>RETRO BREAK</h1>
+  <div id="message" class="big">Step away from the AI world for a minute.</div>
+  <div id="action" class="big">Click or press <kbd>Enter</kbd> to play</div>
+  <div class="keys">
+    <kbd>←↑↓→</kbd> move &nbsp; <kbd>X</kbd> A &nbsp; <kbd>Z</kbd> B &nbsp;
+    <kbd>Enter</kbd> Start &nbsp; <kbd>Space</kbd> Select &nbsp; <kbd>Esc</kbd> pause
+  </div>
+</div>
+<script src="jsnes.min.js"></script>
+<script>
+  "use strict";
+  const overlay = document.getElementById("overlay");
+  const message = document.getElementById("message");
+  const action = document.getElementById("action");
+  const emulator = new jsnes.Browser({
+    container: document.getElementById("nes"),
+    onError: (e) => fail("The emulator stopped: " + (e && e.message ? e.message : e)),
+  });
+  // Space for Select: the default (Ctrl) collides with IDE shortcuts.
+  emulator.keyboard.keys[32] = [1, jsnes.Controller.BUTTON_SELECT, "Space"];
+  let loaded = false;
+  let running = false;
+
+  function fail(text) {
+    emulator.stop();
+    running = false;
+    message.textContent = text;
+    message.className = "big err";
+    action.textContent = "";
+    overlay.hidden = false;
+  }
+
+  // Audio may only start after a click or key press, so the game starts from one.
+  function play() {
+    if (!loaded || running) return;
+    running = true;
+    overlay.hidden = true;
+    emulator.start();
+  }
+
+  function pause() {
+    if (!running) return;
+    running = false;
+    emulator.stop();
+    message.textContent = "Paused. Your code will wait too.";
+    action.innerHTML = "Click or press <kbd>Enter</kbd> to continue";
+    overlay.hidden = false;
+  }
+  window.retroBreak = { pause };
+
+  overlay.addEventListener("click", play);
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && !running) { e.preventDefault(); play(); }
+    else if (e.key === "Escape") pause();
+    if (e.key === " " || e.key.startsWith("Arrow")) e.preventDefault();
+  });
+  // Clicking back into the code pauses the game.
+  window.addEventListener("blur", pause);
+  window.addEventListener("resize", () => emulator.fitInParent());
+
+  fetch("rom")
+    .then((r) => {
+      if (!r.ok) throw new Error("Could not read the game file.");
+      return r.arrayBuffer();
+    })
+    .then((buf) => {
+      emulator.nes.loadROM(new Uint8Array(buf));
+      loaded = true;
+    })
+    .catch((e) => fail(e.message && e.message.includes("game file") ? e.message : "This is not a NES game this emulator can run."));
+</script>
+</body>
+</html>
