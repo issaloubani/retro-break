@@ -1,6 +1,5 @@
 package com.github.issaloubani.retrobreak
 
-import com.intellij.icons.AllIcons
 import com.intellij.ide.IdeEventQueue
 import com.intellij.openapi.fileEditor.FileEditor
 import com.intellij.openapi.fileEditor.FileEditorPolicy
@@ -28,7 +27,7 @@ object NesFileType : FileType {
     override fun getName() = "NES ROM"
     override fun getDescription() = "NES game"
     override fun getDefaultExtension() = "nes"
-    override fun getIcon() = AllIcons.Actions.Execute
+    override fun getIcon() = RetroIcons.Cartridge
     override fun isBinary() = true
 }
 

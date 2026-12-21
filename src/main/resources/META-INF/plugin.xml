@@ -5,8 +5,14 @@
 
     <description><![CDATA[
     <p>Take a break from the AI world and play old-school NES games inside your IDE.</p>
-    <p>Use <b>Tools | Take a Retro Break…</b> to open your game library, or open any <code>.nes</code> file.
-    The game pauses by itself when you click back into your code.</p>
+    <p>Open the <b>Retro Break</b> tool window on the right, or <b>Tools | Take a Retro Break…</b>, to see your
+    cartridge shelf, or open any <code>.nes</code> file. The game pauses by itself when you click back into your code,
+    and waits for you with an auto-save.</p>
+    <ul>
+      <li>Save states: <b>F5</b> save, <b>F9</b> load, plus battery saves for games that have them</li>
+      <li>A spinning 3D cartridge for each game, labelled with a screenshot from your own play</li>
+      <li>Optional CRT scanline effect, remappable keys, gamepads</li>
+    </ul>
     <p>Controls: arrows to move, <b>X</b> = A, <b>Z</b> = B, <b>Enter</b> = Start, <b>Space</b> = Select.
     Gamepads work too. Change keys and set a games folder in <b>Settings | Tools | Retro Break</b>.</p>
     <p>No games are included: bring your own ROMs, or try free homebrew games.
@@ -25,6 +31,8 @@
         <fileEditorProvider implementation="com.github.issaloubani.retrobreak.NesEditorProvider"/>
         <fileEditorProvider implementation="com.github.issaloubani.retrobreak.LibraryEditorProvider"/>
         <editorTabTitleProvider implementation="com.github.issaloubani.retrobreak.NesTabTitleProvider"/>
+        <toolWindow id="Retro Break" anchor="right" icon="/icons/toolWindow.svg"
+                    factoryClass="com.github.issaloubani.retrobreak.RetroToolWindowFactory"/>
         <applicationConfigurable parentId="tools" instance="com.github.issaloubani.retrobreak.RetroBreakConfigurable"
                                  id="com.github.issaloubani.retrobreak.RetroBreakConfigurable" displayName="Retro Break"/>
     </extensions>

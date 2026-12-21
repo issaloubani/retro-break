@@ -69,3 +69,8 @@ while a button is held, and red while A is held.
 ## Credits
 
 Emulation by [JSNES](https://github.com/bfirsh/jsnes), Apache-2.0 (`src/main/resources/web/jsnes-LICENSE.txt`).
+Pixel font [Press Start 2P](https://fonts.google.com/specimen/Press+Start+2P) by CodeMan38, SIL Open Font License 1.1 (`src/main/resources/web/PressStart2P-OFL.txt`).
+
+## License
+
+MIT, see [LICENSE](LICENSE). Bundled third-party files keep their own licences (above).

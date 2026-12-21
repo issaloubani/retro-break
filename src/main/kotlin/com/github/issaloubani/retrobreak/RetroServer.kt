@@ -33,6 +33,7 @@ private val WEB_FILES = mapOf(
     "/web/index.html" to "text/html",
     "/web/library.html" to "text/html",
     "/web/jsnes.min.js" to "text/javascript",
+    "/web/PressStart2P.ttf" to "font/ttf",
 )
 
 private const val JSON = "application/json"
@@ -106,9 +107,7 @@ internal class RetroServer(private val project: Project, private val game: Virtu
         if (!project.isDisposed) action()
     }
 
-    private fun open(file: File) {
-        LocalFileSystem.getInstance().refreshAndFindFileByIoFile(file)?.let { FileEditorManager.getInstance(project).openFile(it, true) }
-    }
+    private fun open(file: File) = openGame(project, file)
 
     private val blocking = object : CefResourceRequestHandlerAdapter() {
         override fun onBeforeResourceLoad(browser: CefBrowser?, frame: CefFrame?, request: CefRequest?) = true

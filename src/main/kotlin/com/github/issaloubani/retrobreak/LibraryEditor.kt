@@ -9,6 +9,7 @@ import com.intellij.openapi.project.DumbAware
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.util.UserDataHolderBase
+import com.intellij.openapi.vfs.LocalFileSystem
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.testFramework.LightVirtualFile
 import com.intellij.ui.components.JBLabel
@@ -19,13 +20,24 @@ import javax.swing.JComponent
 import javax.swing.SwingConstants
 
 /** The library tab's file: one per project, found again instead of opening duplicates. */
-class LibraryFile : LightVirtualFile("Retro Break")
+class LibraryFile : LightVirtualFile("Retro Break") {
+    override fun getFileType() = NesFileType // for the tab icon; the editor is picked by class, not type
+}
 
 class LibraryEditorProvider : FileEditorProvider, DumbAware {
     override fun accept(project: Project, file: VirtualFile) = file is LibraryFile
     override fun createEditor(project: Project, file: VirtualFile): FileEditor = LibraryEditor(project, file)
     override fun getEditorTypeId() = "RETRO_BREAK_LIBRARY"
     override fun getPolicy() = FileEditorPolicy.HIDE_DEFAULT_EDITOR
+}
+
+/** Finding the file refreshes the disk view, which the IDE forbids on the UI thread: do that first, off it. */
+fun openGame(project: Project, file: java.io.File) {
+    val app = com.intellij.openapi.application.ApplicationManager.getApplication()
+    app.executeOnPooledThread {
+        val found = LocalFileSystem.getInstance().refreshAndFindFileByIoFile(file) ?: return@executeOnPooledThread
+        app.invokeLater({ FileEditorManager.getInstance(project).openFile(found, true) }, project.disposed)
+    }
 }
 
 fun openLibrary(project: Project) {

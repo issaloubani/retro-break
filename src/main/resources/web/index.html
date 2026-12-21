@@ -4,16 +4,18 @@
 <meta charset="utf-8">
 <title>Retro Break</title>
 <style>
-  html, body { margin: 0; height: 100%; background: #000; color: #eee; overflow: hidden;
-    font: 13px/1.5 ui-monospace, "JetBrains Mono", Consolas, monospace; }
+  /* Press Start 2P (SIL OFL), bundled: the page can't reach the network. */
+  @font-face { font-family: "Press Start 2P"; src: url("/web/PressStart2P.ttf") format("truetype"); }
+  html, body { margin: 0; height: 100%; background: #000; color: #fcfcfc; overflow: hidden;
+    font: 11px/1.9 "Press Start 2P", ui-monospace, Consolas, monospace; }
   #nes { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
   #overlay { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center;
-    justify-content: center; gap: 14px; background: rgba(10, 10, 10, .82); cursor: pointer; text-align: center; padding: 24px; }
+    justify-content: center; gap: 18px; background: rgba(0, 0, 0, .7); cursor: pointer; text-align: center; padding: 24px; }
   #overlay[hidden], #boot[hidden] { display: none; }
-  h1 { margin: 0; font-size: 26px; letter-spacing: .12em; color: #ff4d4d; }
+  h1 { margin: 0; font-size: 22px; letter-spacing: 2px; color: #f8b800; text-shadow: 4px 4px 0 #a81000; }
   .big { font-size: 15px; }
   .keys { color: #aaa; }
-  kbd { border: 1px solid #555; border-bottom-width: 2px; border-radius: 3px; padding: 0 5px; color: #eee; }
+  kbd { background: #fcfcfc; color: #000; padding: 1px 5px; font: inherit; font-size: 9px; }
   .err { color: #ff8080; }
   /* CRT look: one dark line per NES line (--line px tall) plus a soft vignette. Light enough to stay playable. */
   #crt { position: absolute; pointer-events: none; display: none;
@@ -32,15 +34,19 @@
   #boot::before { content: ""; position: absolute; inset: 0; pointer-events: none;
     background: repeating-linear-gradient(to bottom, transparent 0 2px, rgba(0, 0, 0, .25) 2px 4px); }
   @keyframes blink { 50% { opacity: 0; } }
-  .menu { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+  .menu { display: flex; flex-direction: column; min-width: 340px; background: #000; border: 4px solid #fcfcfc; box-shadow: inset 0 0 0 4px #000, inset 0 0 0 8px #fcfcfc; padding: 18px 26px; }
   .menu[hidden] { display: none; }
-  .menu button { font: inherit; color: #eee; background: #1d1f24; border: 1px solid #3a3e47; border-radius: 4px;
+  .menu button { font: inherit; font-size: 12px; color: #fcfcfc; background: none; border: 0; display: flex; align-items: center;
+    gap: 14px; min-height: 40px; text-align: left; cursor: pointer;
     padding: 6px 12px; cursor: pointer; }
-  .menu button:hover { border-color: #ff4d4d; }
-  .menu button.primary { background: #ff4d4d; border-color: #ff4d4d; color: #111; font-weight: bold; }
-  .menu kbd { margin-left: 6px; font-size: 11px; }
-  #toast { position: absolute; left: 50%; bottom: 24px; transform: translateX(-50%); background: rgba(0, 0, 0, .8);
-    border: 1px solid #444; border-radius: 4px; padding: 4px 12px; opacity: 0; transition: opacity .3s; pointer-events: none; }
+  .menu button::before { content: "▶"; visibility: hidden; }
+  .menu:hover button.primary:not(:hover) { color: #fcfcfc; }
+  .menu:hover button.primary:not(:hover)::before { visibility: hidden; }
+  .menu button.primary, .menu button:hover, .menu button:focus-visible { color: #f8b800; outline: none; }
+  .menu button.primary::before, .menu button:hover::before, .menu button:focus-visible::before { visibility: visible; }
+  .menu kbd { margin-left: auto; background: none; color: #bcbcbc; }
+  #toast { position: absolute; left: 50%; bottom: 24px; transform: translateX(-50%); background: #00a800; color: #000;
+    box-shadow: 0 -4px 0 #fcfcfc, 0 4px 0 #fcfcfc, -4px 0 0 #fcfcfc, 4px 0 0 #fcfcfc; padding: 10px 14px; opacity: 0; transition: opacity .3s; pointer-events: none; }
   #toast.show { opacity: 1; }
 </style>
 </head>
@@ -53,7 +59,7 @@
   <div id="action" class="big">Click or press <kbd>Enter</kbd> to play</div>
   <div class="keys" id="keys"></div>
   <div class="menu" id="menu" hidden>
-    <button class="primary" data-do="resume">▶ Resume<kbd>Enter</kbd></button>
+    <button class="primary" data-do="resume">Resume<kbd>Enter</kbd></button>
     <button data-do="save">Save<kbd>F5</kbd></button>
     <button data-do="load">Load<kbd>F9</kbd></button>
     <button data-do="label">Use as label<kbd>F8</kbd></button>
