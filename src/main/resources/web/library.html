@@ -204,7 +204,8 @@
       Math.max(10, Math.min(18, 380 / Math.max(display(game.name).length, 12))) + "px");
     $("hero-name").textContent = display(game.name);
     $("hero-meta").textContent = [game.recent ? "Recently played" : null, game.hasSave ? "Saved game" : null,
-      game.sizeKb + " KB", game.path].filter(Boolean).join(" · ");
+      game.sizeKb + " KB"].filter(Boolean).join(" · ");
+    $("hero-meta").title = game.path; // the full path (with the user name) only on hover, not in screenshots
     $("play").textContent = game.hasSave ? "▶ Continue" : "▶ Play";
     document.querySelectorAll(".slot").forEach((s, j) => s.classList.toggle("selected", j === selected));
   }
