@@ -2,6 +2,15 @@
 
 Take a break from the AI world and play old-school NES games inside your JetBrains IDE.
 
+![Cartridge library](docs/screenshots/01-library.png)
+
+| | |
+|---|---|
+| ![Boot terminal](docs/screenshots/02-boot-terminal.png) | ![Pause menu](docs/screenshots/07-pause-menu.png) |
+| ![Contra](docs/screenshots/03-contra.png) | ![Road Fighter](docs/screenshots/05-road-fighter.png) |
+
+Games shown are the author's own ROMs. No games are included with the plugin.
+
 ## Library
 
 **Tools | Take a Retro Break…** opens your game library: a shelf of cartridges, with the selected one spinning
